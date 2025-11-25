@@ -33,6 +33,8 @@ app.use('/api/auth', require('./routes/auth'));
 app.use('/api/clients', require('./routes/clients'));
 app.use('/api/tasks', require('./routes/tasks'));
 app.use('/api/activities', require('./routes/activities'));
+app.use('/api/analytics', require('./routes/analytics'));
+app.use('/api/exports', require('./routes/exports'));
 
 const PORT = process.env.PORT || 5000;
 app.listen(PORT, () => console.log(`Server running on port ${PORT}`));

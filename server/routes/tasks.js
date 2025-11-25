@@ -5,10 +5,23 @@ const { auth } = require('../middleware/auth');
 
 const router = express.Router();
 
-// Get all tasks with filters
+// Get all tasks with filters, pagination, and sorting
 router.get('/', auth, async (req, res) => {
   try {
-    const { status, assignedTo, search } = req.query;
+    let { status, assignedTo, search, page = 1, limit = 10, sortBy = 'createdAt', sortOrder = 'desc' } = req.query;
+
+    // Validate and sanitize pagination params
+    page = parseInt(page, 10);
+    limit = parseInt(limit, 10);
+    page = page > 0 ? page : 1;
+    limit = limit > 0 && limit <= 100 ? limit : 10;
+
+    // Validate sorting params
+    const sortOptions = ['title', 'status', 'dueDate', 'createdAt'];
+    if (!sortOptions.includes(sortBy)) sortBy = 'createdAt';
+    sortOrder = sortOrder === 'asc' ? 1 : -1;
+
+    // Build query
     let query = {};
     if (status) query.status = status;
     if (assignedTo) query.assignedTo = assignedTo;
@@ -18,10 +31,28 @@ router.get('/', auth, async (req, res) => {
         { description: new RegExp(search, 'i') }
       ];
     }
-    const tasks = await Task.find(query).populate('assignedTo', 'name').populate('client', 'name').populate('createdBy', 'name');
-    res.send(tasks);
+
+    // Count total matching documents for pagination metadata
+    const total = await Task.countDocuments(query);
+
+    // Query with pagination and sorting
+    const tasks = await Task.find(query)
+      .populate('assignedTo', 'name')
+      .populate('client', 'name')
+      .populate('createdBy', 'name')
+      .sort({ [sortBy]: sortOrder })
+      .skip((page - 1) * limit)
+      .limit(limit);
+
+    res.send({
+      page,
+      limit,
+      totalPages: Math.ceil(total / limit),
+      totalResults: total,
+      tasks,
+    });
   } catch (e) {
-    res.status(500).send(e);
+    res.status(500).send({ error: e.message || 'Server error' });
   }
 });
 

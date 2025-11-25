@@ -11,4 +11,10 @@ const taskSchema = new mongoose.Schema({
   createdAt: { type: Date, default: Date.now },
 });
 
+// Indexes to improve query performance
+taskSchema.index({ assignedTo: 1 });
+taskSchema.index({ status: 1 });
+taskSchema.index({ dueDate: 1 });
+taskSchema.index({ createdBy: 1 });
+
 module.exports = mongoose.model('Task', taskSchema);

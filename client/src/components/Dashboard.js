@@ -1,51 +1,75 @@
 import React, { useState, useEffect } from 'react';
 import axios from 'axios';
+import toast from 'react-hot-toast';
 
 const Dashboard = () => {
-  const [stats, setStats] = useState({ clients: 0, tasks: 0, activities: 0 });
+  const [stats, setStats] = useState({
+    totalClients: 0,
+    totalTasks: 0,
+    tasksByStatus: [],
+    recentActivities: [],
+  });
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  const fetchStats = async () => {
+    setLoading(true);
+    setError('');
+    try {
+      const token = localStorage.getItem('token');
+      const res = await axios.get('http://localhost:5000/api/analytics/stats', {
+        headers: { Authorization: 'Bearer ' + token },
+      });
+      setStats(res.data);
+    } catch (err) {
+      setError('Failed to load dashboard stats');
+      toast.error('Failed to load dashboard stats');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   useEffect(() => {
     fetchStats();
   }, []);
 
-  const fetchStats = async () => {
-    try {
-      const token = localStorage.getItem('token');
-      const config = { headers: { Authorization: `Bearer ${token}` } };
-
-      const [clientsRes, tasksRes, activitiesRes] = await Promise.all([
-        axios.get('http://localhost:5000/api/clients', config),
-        axios.get('http://localhost:5000/api/tasks', config),
-        axios.get('http://localhost:5000/api/activities', config)
-      ]);
-
-      setStats({
-        clients: clientsRes.data.length,
-        tasks: tasksRes.data.length,
-        activities: activitiesRes.data.length
-      });
-    } catch (error) {
-      console.error('Error fetching dashboard stats:', error);
-    }
-  };
-
   return (
-    <div style={{ padding: '20px' }}>
-      <h1>Dashboard</h1>
-      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '20px', marginTop: '20px' }}>
-        <div style={{ padding: '20px', border: '1px solid #dee2e6', borderRadius: '8px', backgroundColor: '#f8f9fa', textAlign: 'center' }}>
-          <h3>Total Clients</h3>
-          <p style={{ fontSize: '2em', fontWeight: 'bold', color: '#007bff' }}>{stats.clients}</p>
+    <div className="p-6">
+      <h1 className="text-3xl font-bold mb-6">Dashboard</h1>
+      {loading ? (
+        <p>Loading statistics...</p>
+      ) : error ? (
+        <p className="text-red-600">{error}</p>
+      ) : (
+        <div className="grid grid-cols-1 sm:grid-cols-3 gap-6">
+          <div className="p-6 border rounded shadow text-center bg-blue-50">
+            <h3 className="text-lg font-semibold mb-2">Total Clients</h3>
+            <p className="text-4xl font-bold text-blue-600">{stats.totalClients}</p>
+          </div>
+          <div className="p-6 border rounded shadow text-center bg-green-50">
+            <h3 className="text-lg font-semibold mb-2">Total Tasks</h3>
+            <p className="text-4xl font-bold text-green-600">{stats.totalTasks}</p>
+            <div className="mt-4 space-y-1">
+              {stats.tasksByStatus.map((item) => (
+                <p key={item._id} className="text-sm">
+                  {item._id}: {item.count}
+                </p>
+              ))}
+            </div>
+          </div>
+          <div className="p-6 border rounded shadow text-center bg-yellow-50">
+            <h3 className="text-lg font-semibold mb-2">Recent Activities</h3>
+            <ul className="text-left max-h-48 overflow-y-auto text-sm">
+              {stats.recentActivities.map((activity) => (
+                <li key={activity._id} className="mb-1">
+                  <strong>{activity.user?.name || 'Unknown'}</strong> - {activity.action} - {activity.details} <br />
+                  <span className="text-xs text-gray-500">{new Date(activity.timestamp).toLocaleString()}</span>
+                </li>
+              ))}
+            </ul>
+          </div>
         </div>
-        <div style={{ padding: '20px', border: '1px solid #dee2e6', borderRadius: '8px', backgroundColor: '#f8f9fa', textAlign: 'center' }}>
-          <h3>Total Tasks</h3>
-          <p style={{ fontSize: '2em', fontWeight: 'bold', color: '#28a745' }}>{stats.tasks}</p>
-        </div>
-        <div style={{ padding: '20px', border: '1px solid #dee2e6', borderRadius: '8px', backgroundColor: '#f8f9fa', textAlign: 'center' }}>
-          <h3>Total Activities</h3>
-          <p style={{ fontSize: '2em', fontWeight: 'bold', color: '#ffc107' }}>{stats.activities}</p>
-        </div>
-      </div>
+      )}
     </div>
   );
 };
