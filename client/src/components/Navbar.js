@@ -1,5 +1,5 @@
 import React from 'react';
-import { Link, useNavigate } from 'react-router-dom';
+import { NavLink, useNavigate } from 'react-router-dom';
 
 const Navbar = () => {
   const navigate = useNavigate();
@@ -9,16 +9,49 @@ const Navbar = () => {
     navigate('/login');
   };
 
+  const activeClass =
+    "text-white bg-blue-700 px-3 py-2 rounded shadow-md transition duration-300 ease-in-out";
+
+  const inactiveClass =
+    "text-blue-700 hover:bg-blue-200 px-3 py-2 rounded transition duration-300 ease-in-out";
+
   return (
-    <nav style={{ padding: '10px', backgroundColor: '#f8f9fa', borderBottom: '1px solid #dee2e6' }}>
-      <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center' }}>
-        <div>
-          <Link to="/dashboard" style={{ marginRight: '20px', textDecoration: 'none', color: '#007bff' }}>Dashboard</Link>
-          <Link to="/clients" style={{ marginRight: '20px', textDecoration: 'none', color: '#007bff' }}>Clients</Link>
-          <Link to="/tasks" style={{ marginRight: '20px', textDecoration: 'none', color: '#007bff' }}>Tasks</Link>
-          <Link to="/activities" style={{ textDecoration: 'none', color: '#007bff' }}>Activity Log</Link>
+    <nav className="p-4 bg-white border-b border-gray-300 shadow-sm sticky top-0 z-50">
+      <div className="flex justify-between items-center max-w-7xl mx-auto">
+        <div className="flex space-x-6">
+          <NavLink
+            to="/"
+            className={({ isActive }) => (isActive ? activeClass : inactiveClass)}
+            end
+          >
+            Dashboard
+          </NavLink>
+          <NavLink
+            to="/clients"
+            className={({ isActive }) => (isActive ? activeClass : inactiveClass)}
+          >
+            Clients
+          </NavLink>
+          <NavLink
+            to="/tasks"
+            className={({ isActive }) => (isActive ? activeClass : inactiveClass)}
+          >
+            Tasks
+          </NavLink>
+          <NavLink
+            to="/activities"
+            className={({ isActive }) => (isActive ? activeClass : inactiveClass)}
+          >
+            Activity Log
+          </NavLink>
         </div>
-        <button onClick={handleLogout} style={{ padding: '5px 10px', backgroundColor: '#dc3545', color: 'white', border: 'none', borderRadius: '4px' }}>Logout</button>
+        <button
+          onClick={handleLogout}
+          className="bg-red-600 text-white px-4 py-2 rounded shadow hover:bg-red-700 focus:outline-none focus:ring-2 focus:ring-red-500 transition duration-300 ease-in-out"
+          aria-label="Logout"
+        >
+          Logout
+        </button>
       </div>
     </nav>
   );

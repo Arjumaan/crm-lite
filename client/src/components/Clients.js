@@ -1,12 +1,16 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import axios from '../utils/axiosClient';
 import toast from 'react-hot-toast';
+import Table from './Table';
+import Pagination from './Pagination';
+import LoadingSpinner from './LoadingSpinner';
 
 const Clients = () => {
   const [clients, setClients] = useState([]);
   const [newClient, setNewClient] = useState({ name: '', email: '', phone: '', company: '' });
   const [editingClient, setEditingClient] = useState(null);
   const [searchTerm, setSearchTerm] = useState('');
+  const [debouncedSearchTerm, setDebouncedSearchTerm] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
   const [page, setPage] = useState(1);
@@ -18,18 +22,14 @@ const Clients = () => {
     setLoading(true);
     setError('');
     try {
-      const token = localStorage.getItem('token');
       const params = {
-        search: searchTerm || undefined,
+        search: debouncedSearchTerm || undefined,
         page,
         limit: 10,
         sortBy,
         sortOrder,
       };
-      const response = await axios.get('http://localhost:5000/api/clients', {
-        headers: { Authorization: 'Bearer ' + token },
-        params,
-      });
+      const response = await axios.get('/clients', { params });
       setClients(response.data.clients);
       setTotalPages(response.data.totalPages);
     } catch (error) {
@@ -41,21 +41,27 @@ const Clients = () => {
   };
 
   useEffect(() => {
+    const handler = setTimeout(() => {
+      setDebouncedSearchTerm(searchTerm);
+      setPage(1);
+    }, 300);
+
+    return () => clearTimeout(handler);
+  }, [searchTerm]);
+
+  useEffect(() => {
     fetchClients();
-  }, [searchTerm, page, sortBy, sortOrder]);
+  }, [debouncedSearchTerm, page, sortBy, sortOrder]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
-      const token = localStorage.getItem('token');
-      const config = { headers: { Authorization: 'Bearer ' + token } };
-
       if (editingClient) {
-        await axios.patch('http://localhost:5000/api/clients/' + editingClient._id, newClient, config);
+        await axios.patch('/clients/' + editingClient._id, newClient);
         toast.success('Client updated successfully');
         setEditingClient(null);
       } else {
-        await axios.post('http://localhost:5000/api/clients', newClient, config);
+        await axios.post('/clients', newClient);
         toast.success('Client added successfully');
       }
 
@@ -73,10 +79,7 @@ const Clients = () => {
 
   const handleDelete = async (id) => {
     try {
-      const token = localStorage.getItem('token');
-      await axios.delete('http://localhost:5000/api/clients/' + id, {
-        headers: { Authorization: 'Bearer ' + token },
-      });
+      await axios.delete('/clients/' + id);
       toast.success('Client deleted successfully');
       fetchClients();
     } catch (error) {
@@ -93,33 +96,57 @@ const Clients = () => {
     }
   };
 
+  const headers = [
+    { label: 'Name', field: 'name', sortable: true },
+    { label: 'Email', field: 'email', sortable: true },
+    { label: 'Company', field: 'company', sortable: true },
+    { label: 'Phone', field: 'phone', sortable: false },
+  ];
+
+  const rows = clients.map((client) => ({
+    _id: client._id,
+    name: client.name,
+    email: client.email,
+    company: client.company,
+    phone: client.phone,
+    actions: [
+      {
+        label: 'Edit',
+        onClick: () => handleEdit(client),
+        className: 'bg-yellow-400 px-3 py-1 rounded hover:bg-yellow-500',
+      },
+      {
+        label: 'Delete',
+        onClick: () => handleDelete(client._id),
+        className: 'bg-red-600 px-3 py-1 text-white rounded hover:bg-red-700',
+      },
+    ],
+  }));
+
   return (
-    <div className="p-6">
-      <h1 className="text-2xl font-bold mb-4">Clients</h1>
+    <div className="p-6 bg-gray-50 min-h-screen">
+      <h1 className="text-3xl font-bold mb-6">Clients</h1>
 
       <div className="mb-6">
         <input
           type="text"
           placeholder="Search clients..."
           value={searchTerm}
-          onChange={(e) => {
-            setPage(1);
-            setSearchTerm(e.target.value);
-          }}
-          className="border p-2 rounded w-72"
+          onChange={(e) => setSearchTerm(e.target.value)}
+          className="border p-3 rounded w-80 focus:outline-none focus:ring-2 focus:ring-blue-500 transition"
         />
       </div>
 
-      <form onSubmit={handleSubmit} className="mb-6 p-6 border rounded shadow max-w-md">
-        <h3 className="text-lg font-semibold mb-4">{editingClient ? 'Edit Client' : 'Add New Client'}</h3>
-        <div className="flex flex-col gap-4">
+      <form onSubmit={handleSubmit} className="mb-6 p-6 border rounded-lg shadow bg-white max-w-lg">
+        <h3 className="text-xl font-semibold mb-5">{editingClient ? 'Edit Client' : 'Add New Client'}</h3>
+        <div className="flex flex-col gap-5">
           <input
             type="text"
             placeholder="Name"
             value={newClient.name}
             onChange={(e) => setNewClient({ ...newClient, name: e.target.value })}
             required
-            className="border p-2 rounded"
+            className="border p-3 rounded focus:outline-none focus:ring-2 focus:ring-blue-500 transition"
           />
           <input
             type="email"
@@ -127,26 +154,26 @@ const Clients = () => {
             value={newClient.email}
             onChange={(e) => setNewClient({ ...newClient, email: e.target.value })}
             required
-            className="border p-2 rounded"
+            className="border p-3 rounded focus:outline-none focus:ring-2 focus:ring-blue-500 transition"
           />
           <input
             type="tel"
             placeholder="Phone"
             value={newClient.phone}
             onChange={(e) => setNewClient({ ...newClient, phone: e.target.value })}
-            className="border p-2 rounded"
+            className="border p-3 rounded focus:outline-none focus:ring-2 focus:ring-blue-500 transition"
           />
           <input
             type="text"
             placeholder="Company"
             value={newClient.company}
             onChange={(e) => setNewClient({ ...newClient, company: e.target.value })}
-            className="border p-2 rounded"
+            className="border p-3 rounded focus:outline-none focus:ring-2 focus:ring-blue-500 transition"
           />
           <div className="flex gap-4">
             <button
               type="submit"
-              className="bg-blue-600 text-white px-4 py-2 rounded hover:bg-blue-700 disabled:opacity-50"
+              className="bg-blue-600 text-white px-6 py-3 rounded shadow hover:bg-blue-700 disabled:opacity-50 transition"
             >
               {editingClient ? 'Update' : 'Add'} Client
             </button>
@@ -157,7 +184,7 @@ const Clients = () => {
                   setEditingClient(null);
                   setNewClient({ name: '', email: '', phone: '', company: '' });
                 }}
-                className="bg-gray-600 text-white px-4 py-2 rounded hover:bg-gray-700"
+                className="bg-gray-600 text-white px-6 py-3 rounded shadow hover:bg-gray-700 transition"
               >
                 Cancel
               </button>
@@ -167,88 +194,26 @@ const Clients = () => {
       </form>
 
       <div>
-        <h3 className="text-xl font-semibold mb-4">Client List</h3>
+        <h3 className="text-2xl font-semibold mb-5">Client List</h3>
         {loading ? (
-          <p>Loading clients...</p>
+          <LoadingSpinner />
         ) : error ? (
-          <p className="text-red-600">{error}</p>
-        ) : clients.length === 0 ? (
-          <p>No clients found.</p>
+          <p className="text-red-600 text-center">{error}</p>
         ) : (
-          <table className="min-w-full bg-white border">
-            <thead>
-              <tr>
-                <th
-                  className="cursor-pointer p-2 border-b"
-                  onClick={() => handleSort('name')}
-                >
-                  Name {sortBy === 'name' && (sortOrder === 'asc' ? '▲' : '▼')}
-                </th>
-                <th
-                  className="cursor-pointer p-2 border-b"
-                  onClick={() => handleSort('email')}
-                >
-                  Email {sortBy === 'email' && (sortOrder === 'asc' ? '▲' : '▼')}
-                </th>
-                <th
-                  className="cursor-pointer p-2 border-b"
-                  onClick={() => handleSort('company')}
-                >
-                  Company {sortBy === 'company' && (sortOrder === 'asc' ? '▲' : '▼')}
-                </th>
-                <th className="p-2 border-b">Phone</th>
-                <th className="p-2 border-b">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {clients.map((client) => (
-                <tr key={client._id} className="hover:bg-gray-100">
-                  <td className="p-2 border-b">{client.name}</td>
-                  <td className="p-2 border-b">{client.email}</td>
-                  <td className="p-2 border-b">{client.company}</td>
-                  <td className="p-2 border-b">{client.phone}</td>
-                  <td className="p-2 border-b space-x-2">
-                    <button
-                      onClick={() => handleEdit(client)}
-                      className="bg-yellow-400 px-3 py-1 rounded hover:bg-yellow-500"
-                    >
-                      Edit
-                    </button>
-                    <button
-                      onClick={() => handleDelete(client._id)}
-                      className="bg-red-600 px-3 py-1 text-white rounded hover:bg-red-700"
-                    >
-                      Delete
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <>
+            <Table
+              headers={headers}
+              rows={rows}
+              sortBy={sortBy}
+              sortOrder={sortOrder}
+              onSort={handleSort}
+              rowKey="_id"
+              className="shadow rounded-lg overflow-hidden border border-gray-200"
+            />
+            <Pagination page={page} totalPages={totalPages} onPageChange={setPage} />
+          </>
         )}
       </div>
-
-      {totalPages > 1 && (
-        <div className="mt-4 flex gap-2 justify-center">
-          <button
-            onClick={() => setPage((p) => Math.max(p - 1, 1))}
-            disabled={page === 1}
-            className="px-3 py-1 border rounded disabled:opacity-50"
-          >
-            Prev
-          </button>
-          <span className="px-3 py-1 border rounded">
-            Page {page} of {totalPages}
-          </span>
-          <button
-            onClick={() => setPage((p) => Math.min(p + 1, totalPages))}
-            disabled={page === totalPages}
-            className="px-3 py-1 border rounded disabled:opacity-50"
-          >
-            Next
-          </button>
-        </div>
-      )}
     </div>
   );
 };

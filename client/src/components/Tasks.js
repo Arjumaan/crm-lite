@@ -1,6 +1,8 @@
 import React, { useState, useEffect } from 'react';
-import axios from 'axios';
+import axios from '../utils/axiosClient';
 import toast from 'react-hot-toast';
+import Table from './Table';
+import Pagination from './Pagination';
 
 const Tasks = () => {
   const [tasks, setTasks] = useState([]);
@@ -22,7 +24,6 @@ const Tasks = () => {
     setLoading(true);
     setError('');
     try {
-      const token = localStorage.getItem('token');
       const params = {
         status: status || undefined,
         assignedTo: assignedTo || undefined,
@@ -32,10 +33,7 @@ const Tasks = () => {
         sortBy,
         sortOrder,
       };
-      const res = await axios.get('http://localhost:5000/api/tasks', {
-        headers: { Authorization: 'Bearer ' + token },
-        params,
-      });
+      const res = await axios.get('/tasks', { params });
       setTasks(res.data.tasks);
       setTotalPages(res.data.totalPages);
     } catch (err) {
@@ -48,10 +46,7 @@ const Tasks = () => {
 
   const fetchClients = async () => {
     try {
-      const token = localStorage.getItem('token');
-      const res = await axios.get('http://localhost:5000/api/clients', {
-        headers: { Authorization: 'Bearer ' + token },
-      });
+      const res = await axios.get('/clients');
       setClients(res.data.clients || res.data);
     } catch (err) {
       toast.error('Failed to load clients');
@@ -59,7 +54,6 @@ const Tasks = () => {
   };
 
   const fetchUsers = async () => {
-    // Placeholder users; replace with API call to get users if available
     setUsers([{ _id: '1', name: 'Admin' }, { _id: '2', name: 'Staff' }]);
   };
 
@@ -75,15 +69,12 @@ const Tasks = () => {
   const handleSubmit = async (e) => {
     e.preventDefault();
     try {
-      const token = localStorage.getItem('token');
-      const config = { headers: { Authorization: 'Bearer ' + token } };
-
       if (editing) {
-        await axios.patch(`http://localhost:5000/api/tasks/${editing}`, form, config);
+        await axios.patch(`/tasks/${editing}`, form);
         toast.success('Task updated successfully');
         setEditing(null);
       } else {
-        await axios.post('http://localhost:5000/api/tasks', form, config);
+        await axios.post('/tasks', form);
         toast.success('Task added successfully');
       }
 
@@ -108,10 +99,7 @@ const Tasks = () => {
 
   const handleDelete = async (id) => {
     try {
-      const token = localStorage.getItem('token');
-      await axios.delete(`http://localhost:5000/api/tasks/${id}`, {
-        headers: { Authorization: 'Bearer ' + token },
-      });
+      await axios.delete(`/tasks/${id}`);
       toast.success('Task deleted successfully');
       fetchTasks();
     } catch (err) {
@@ -127,6 +115,35 @@ const Tasks = () => {
       setSortOrder('asc');
     }
   };
+
+  const headers = [
+    { label: 'Title', field: 'title', sortable: true },
+    { label: 'Status', field: 'status', sortable: true },
+    { label: 'Due Date', field: 'dueDate', sortable: true },
+    { label: 'Assigned To', field: 'assignedToName', sortable: false },
+    { label: 'Client', field: 'clientName', sortable: false },
+  ];
+
+  const rows = tasks.map(task => ({
+    _id: task._id,
+    title: task.title,
+    status: task.status,
+    dueDate: task.dueDate ? new Date(task.dueDate).toLocaleDateString() : '',
+    assignedToName: task.assignedTo ? task.assignedTo.name : '',
+    clientName: task.client ? task.client.name : '',
+    actions: [
+      {
+        label: 'Edit',
+        onClick: () => handleEdit(task),
+        className: 'bg-yellow-400 px-3 py-1 rounded hover:bg-yellow-500',
+      },
+      {
+        label: 'Delete',
+        onClick: () => handleDelete(task._id),
+        className: 'bg-red-600 px-3 py-1 text-white rounded hover:bg-red-700',
+      },
+    ],
+  }));
 
   return (
     <div className="p-6">
@@ -256,73 +273,19 @@ const Tasks = () => {
         ) : tasks.length === 0 ? (
           <p>No tasks found.</p>
         ) : (
-          <table className="min-w-full bg-white border">
-            <thead>
-              <tr>
-                <th className="cursor-pointer p-2 border-b" onClick={() => handleSort('title')}>
-                  Title {sortBy === 'title' && (sortOrder === 'asc' ? '▲' : '▼')}
-                </th>
-                <th className="cursor-pointer p-2 border-b" onClick={() => handleSort('status')}>
-                  Status {sortBy === 'status' && (sortOrder === 'asc' ? '▲' : '▼')}
-                </th>
-                <th className="cursor-pointer p-2 border-b" onClick={() => handleSort('dueDate')}>
-                  Due Date {sortBy === 'dueDate' && (sortOrder === 'asc' ? '▲' : '▼')}
-                </th>
-                <th className="p-2 border-b">Assigned To</th>
-                <th className="p-2 border-b">Client</th>
-                <th className="p-2 border-b">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              {tasks.map(task => (
-                <tr key={task._id} className="hover:bg-gray-100">
-                  <td className="p-2 border-b">{task.title}</td>
-                  <td className="p-2 border-b">{task.status}</td>
-                  <td className="p-2 border-b">{task.dueDate ? new Date(task.dueDate).toLocaleDateString() : ''}</td>
-                  <td className="p-2 border-b">{task.assignedTo ? task.assignedTo.name : ''}</td>
-                  <td className="p-2 border-b">{task.client ? task.client.name : ''}</td>
-                  <td className="p-2 border-b space-x-2">
-                    <button
-                      onClick={() => handleEdit(task)}
-                      className="bg-yellow-400 px-3 py-1 rounded hover:bg-yellow-500"
-                    >
-                      Edit
-                    </button>
-                    <button
-                      onClick={() => handleDelete(task._id)}
-                      className="bg-red-600 px-3 py-1 text-white rounded hover:bg-red-700"
-                    >
-                      Delete
-                    </button>
-                  </td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
+          <>
+            <Table
+              headers={headers}
+              rows={rows}
+              sortBy={sortBy}
+              sortOrder={sortOrder}
+              onSort={handleSort}
+              rowKey="_id"
+            />
+            <Pagination page={page} totalPages={totalPages} onPageChange={setPage} />
+          </>
         )}
       </div>
-
-      {totalPages > 1 && (
-        <div className="mt-4 flex gap-2 justify-center">
-          <button
-            onClick={() => setPage((p) => Math.max(p - 1, 1))}
-            disabled={page === 1}
-            className="px-3 py-1 border rounded disabled:opacity-50"
-          >
-            Prev
-          </button>
-          <span className="px-3 py-1 border rounded">
-            Page {page} of {totalPages}
-          </span>
-          <button
-            onClick={() => setPage((p) => Math.min(p + 1, totalPages))}
-            disabled={page === totalPages}
-            className="px-3 py-1 border rounded disabled:opacity-50"
-          >
-            Next
-          </button>
-        </div>
-      )}
     </div>
   );
 };
